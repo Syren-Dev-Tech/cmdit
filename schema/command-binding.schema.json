@@ -1,0 +1,254 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://syren-dev.tech/cmdit/schema/command-binding.schema.json",
+    "title": "Item Command Binding",
+    "description": "Schema for command bindings stored in item custom tags.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "version",
+        "commandTemplate",
+        "triggers",
+        "execution"
+    ],
+    "properties": {
+        "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Schema/data version."
+        },
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_\\-.]+:[a-z0-9_\\-/\\.]+$",
+            "description": "Optional namespaced identifier for the binding (modid:path)."
+        },
+        "commandTemplate": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Command string with placeholder tokens, e.g. 'summon lightning_bolt $1 $2 $3'."
+        },
+        "arguments": {
+            "type": "array",
+            "description": "Positional replacement values for $1, $2, $3...",
+            "items": {
+                "type": "string"
+            },
+            "default": []
+        },
+        "placeholders": {
+            "type": "array",
+            "description": "Advanced placeholder mappings. Supports literal, argument index, and context value lookups.",
+            "default": [],
+            "items": {
+                "$ref": "#/$defs/placeholderBinding"
+            }
+        },
+        "triggers": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+                "$ref": "#/$defs/trigger"
+            },
+            "description": "Interaction event(s) that are allowed to execute this binding."
+        },
+        "execution": {
+            "$ref": "#/$defs/execution"
+        },
+        "metadata": {
+            "type": "object",
+            "description": "Optional free-form metadata for tools/editors.",
+            "additionalProperties": true
+        }
+    },
+    "$defs": {
+        "trigger": {
+            "type": "string",
+            "enum": [
+                "any",
+                "right_click_air",
+                "right_click_block",
+                "right_click_entity",
+                "left_click_block",
+                "left_click_entity",
+                "attack_entity",
+                "kill_entity"
+            ]
+        },
+        "placeholderToken": {
+            "type": "string",
+            "pattern": "^\\$[A-Za-z0-9_]+$",
+            "description": "Token name in command template, e.g. $1, $target, $player."
+        },
+        "contextKey": {
+            "type": "string",
+            "enum": [
+                "player.name",
+                "player.uuid",
+                "world.dimension",
+                "trigger",
+                "block.x",
+                "block.y",
+                "block.z",
+                "block.pos",
+                "target.name",
+                "target.uuid",
+                "item.id",
+                "item.count"
+            ]
+        },
+        "placeholderBinding": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "token",
+                "type"
+            ],
+            "properties": {
+                "token": {
+                    "$ref": "#/$defs/placeholderToken"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "literal",
+                        "context",
+                        "arg"
+                    ]
+                },
+                "value": {
+                    "type": "string",
+                    "description": "Literal value or context key (for literal/context types)."
+                },
+                "argIndex": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "0-based index in arguments[] for type='arg'."
+                },
+                "fallback": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Used if runtime value is missing/empty."
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "arg"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": [
+                            "argIndex"
+                        ],
+                        "not": {
+                            "required": [
+                                "value"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "context"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": [
+                            "value"
+                        ],
+                        "properties": {
+                            "value": {
+                                "$ref": "#/$defs/contextKey"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "literal"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": [
+                            "value"
+                        ]
+                    }
+                }
+            ]
+        },
+        "execution": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "remainingUses",
+                "removeTagWhenExhausted",
+                "runAsPlayer"
+            ],
+            "properties": {
+                "remainingUses": {
+                    "type": "integer",
+                    "description": "Number of uses left. -1 = infinite, 0 = disabled.",
+                    "minimum": -1
+                },
+                "removeTagWhenExhausted": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "runAsPlayer": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "If false, executors may run as server/console source."
+                },
+                "cooldownTicks": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Optional cooldown metadata (library/users may enforce this externally)."
+                }
+            }
+        }
+    },
+    "examples": [
+        {
+            "version": 1,
+            "id": "example:lightning_stick",
+            "commandTemplate": "summon lightning_bolt $1 $2 $3",
+            "arguments": [],
+            "placeholders": [
+                {
+                    "token": "$1",
+                    "type": "context",
+                    "value": "block.x"
+                },
+                {
+                    "token": "$2",
+                    "type": "context",
+                    "value": "block.y"
+                },
+                {
+                    "token": "$3",
+                    "type": "context",
+                    "value": "block.z"
+                }
+            ],
+            "triggers": [
+                "right_click_block"
+            ],
+            "execution": {
+                "remainingUses": 1,
+                "removeTagWhenExhausted": true,
+                "runAsPlayer": true
+            }
+        }
+    ]
+}
